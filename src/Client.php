@@ -987,6 +987,27 @@ class Client
     }
 
     /**
+     * @param string $state `enabled` or `disabled`
+     * @return array<string, mixed>
+     */
+    public function lockProjectFeature(int $projectId, string $feature, string $state, string $reason): array
+    {
+        return $this->apiPut($this->encode('/manage/projects/%s/features/%s/lock', $projectId, $feature), [
+            'state' => $state,
+            'reason' => $reason,
+        ]);
+    }
+
+    public function unlockProjectFeature(int $projectId, string $feature, ?string $reason = null): void
+    {
+        $url = $this->encode('/manage/projects/%s/features/%s/lock', $projectId, $feature);
+        if ($reason !== null) {
+            $url .= '?' . http_build_query(['reason' => $reason]);
+        }
+        $this->apiDelete($url);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function getUser(int|string $emailOrId): array
