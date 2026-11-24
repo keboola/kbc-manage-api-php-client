@@ -30,6 +30,10 @@ class Client
 
     private mixed $handler = null;
 
+    private int|float|null $timeout = null;
+
+    private int|float|null $connectTimeout = null;
+
     /** @var list<callable> */
     private array $middlewares = [];
 
@@ -48,6 +52,8 @@ class Client
      *  - kubernetesTokenPath - path to projected Kubernetes service account JWT token
      *  - authStrategy - custom authentication strategy
      *  - backoffMaxTries - backoff maximum retries count
+     *  - timeout - total request timeout in seconds (int|float); unset keeps Guzzle's default of no timeout
+     *  - connect_timeout - connection timeout in seconds (int|float); unset keeps Guzzle's default of no timeout
      *  - handler - custom Guzzle handler (callable); useful for testing with MockHandler
      *  - middlewares - list of additional Guzzle middlewares (list<callable>)
      *
@@ -68,6 +74,12 @@ class Client
 
         if (isset($config['backoffMaxTries'])) {
             $this->backoffMaxTries = (int) $config['backoffMaxTries'];
+        }
+        if (isset($config['timeout'])) {
+            $this->timeout = $this->validateTimeout($config['timeout'], 'timeout');
+        }
+        if (isset($config['connect_timeout'])) {
+            $this->connectTimeout = $this->validateTimeout($config['connect_timeout'], 'connect_timeout');
         }
         if (isset($config['handler'])) {
             if (!is_callable($config['handler'])) {
@@ -149,10 +161,27 @@ class Client
             $handlerStack->push($middleware);
         }
 
-        $this->client = new GuzzleClient([
+        $guzzleConfig = [
             'base_uri' => $this->apiUrl,
             'handler' => $handlerStack,
-        ]);
+        ];
+        if ($this->timeout !== null) {
+            $guzzleConfig['timeout'] = $this->timeout;
+        }
+        if ($this->connectTimeout !== null) {
+            $guzzleConfig['connect_timeout'] = $this->connectTimeout;
+        }
+
+        $this->client = new GuzzleClient($guzzleConfig);
+    }
+
+    private function validateTimeout(mixed $value, string $name): int|float
+    {
+        if ((!is_int($value) && !is_float($value)) || $value < 0) {
+            throw new InvalidArgumentException(sprintf('%s must be a non-negative number of seconds', $name));
+        }
+
+        return $value;
     }
 
     private function createDefaultDecider(int $maxRetries = 3): Closure
