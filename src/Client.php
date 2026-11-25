@@ -1569,6 +1569,14 @@ class Client
     }
 
     /**
+     * @return array{taxonomy: string, syncedAt: string|null, syncedByProject: array{id: int, name: string|null}|null, policyTags: list<array{name: string, displayName: string, description: string, parent: ?string}>}
+     */
+    public function getStorageBackendPolicyTagCatalog(int $id): array
+    {
+        return $this->apiGet($this->encode('/manage/storage-backend/%s/policy-tags/catalog', $id));
+    }
+
+    /**
      * @param array<string, mixed> $params format, roleProject, roleName, createTaxonomy, resourceScopes, probeTags
      * @return array{format: string, content: string}
      */
