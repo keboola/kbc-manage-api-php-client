@@ -1048,6 +1048,58 @@ class Client
     }
 
     /**
+     * @param array{name: string, description?: string} $params
+     * @return array<string, mixed>
+     */
+    public function createServiceAccount(int $organizationId, array $params): array
+    {
+        return $this->apiPost($this->encode('/manage/organizations/%s/service-accounts', $organizationId), $params);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listServiceAccounts(int $organizationId): array
+    {
+        return $this->apiGet($this->encode('/manage/organizations/%s/service-accounts', $organizationId));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getServiceAccount(int $organizationId, int $serviceAccountId): array
+    {
+        return $this->apiGet(
+            $this->encode('/manage/organizations/%s/service-accounts/%s', $organizationId, $serviceAccountId),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function disableServiceAccount(int $organizationId, int $serviceAccountId): array
+    {
+        return $this->apiPost(
+            $this->encode('/manage/organizations/%s/service-accounts/%s/disable', $organizationId, $serviceAccountId),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function addServiceAccountToProject(int $projectId, int $serviceAccountId): array
+    {
+        return $this->apiPost($this->encode('/manage/projects/%s/service-accounts', $projectId), [
+            'serviceAccountId' => $serviceAccountId,
+        ]);
+    }
+
+    public function removeServiceAccountFromProject(int $projectId, int $serviceAccountId): void
+    {
+        $this->apiDelete($this->encode('/manage/projects/%s/service-accounts/%s', $projectId, $serviceAccountId));
+    }
+
+    /**
      * @param array{projectId?: int, limit?: int, offset?: int} $params
      * @return list<array<string, mixed>>
      */
