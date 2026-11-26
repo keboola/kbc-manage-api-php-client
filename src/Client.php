@@ -1048,6 +1048,74 @@ class Client
     }
 
     /**
+     * @param array{name: string, description?: string} $params
+     * @return array<string, mixed>
+     */
+    public function createServiceAccount(int $organizationId, array $params): array
+    {
+        return $this->apiPost($this->encode('/manage/organizations/%s/service-accounts', $organizationId), $params);
+    }
+
+    /**
+     * One cursor-paginated page of the organization's service accounts.
+     *
+     * - `$params['page']` is `['after' => string, 'limit' => int]`; `after` is the cursor from `links.next` or built
+     *   as `meta.cursor` describes; omitted, the server defaults apply (first page, limit 20)
+     *
+     * @param array<string, mixed> $params
+     * @return array{
+     *     data: list<array<string, mixed>>,
+     *     meta: array{
+     *         total: int,
+     *         limit: int,
+     *         cursor: array{param: string, encoding: string, fields: list<array{name: string, type: string, nullable: bool}>, order: string},
+     *     },
+     *     links: array{self: string, first: string, next: string|null},
+     * }
+     */
+    public function listServiceAccounts(int $organizationId, array $params = []): array
+    {
+        $path = $this->encode('/manage/organizations/%s/service-accounts', $organizationId);
+
+        return $this->apiGet($params === [] ? $path : $path . '?' . http_build_query($params));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getServiceAccount(int $organizationId, int $serviceAccountId): array
+    {
+        return $this->apiGet(
+            $this->encode('/manage/organizations/%s/service-accounts/%s', $organizationId, $serviceAccountId),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function disableServiceAccount(int $organizationId, int $serviceAccountId): array
+    {
+        return $this->apiPost(
+            $this->encode('/manage/organizations/%s/service-accounts/%s/disable', $organizationId, $serviceAccountId),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function addServiceAccountToProject(int $projectId, int $serviceAccountId): array
+    {
+        return $this->apiPost($this->encode('/manage/projects/%s/service-accounts', $projectId), [
+            'serviceAccountId' => $serviceAccountId,
+        ]);
+    }
+
+    public function removeServiceAccountFromProject(int $projectId, int $serviceAccountId): void
+    {
+        $this->apiDelete($this->encode('/manage/projects/%s/service-accounts/%s', $projectId, $serviceAccountId));
+    }
+
+    /**
      * @param array{projectId?: int, limit?: int, offset?: int} $params
      * @return list<array<string, mixed>>
      */
