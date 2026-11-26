@@ -1057,11 +1057,27 @@ class Client
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * One cursor-paginated page of the organization's service accounts.
+     *
+     * - `$params['page']` is `['after' => string, 'limit' => int]`; `after` is the cursor from `links.next` or built
+     *   as `meta.cursor` describes; omitted, the server defaults apply (first page, limit 20)
+     *
+     * @param array<string, mixed> $params
+     * @return array{
+     *     data: list<array<string, mixed>>,
+     *     meta: array{
+     *         total: int,
+     *         limit: int,
+     *         cursor: array{param: string, encoding: string, fields: list<array{name: string, type: string, nullable: bool}>, order: string},
+     *     },
+     *     links: array{self: string, first: string, next: string|null},
+     * }
      */
-    public function listServiceAccounts(int $organizationId): array
+    public function listServiceAccounts(int $organizationId, array $params = []): array
     {
-        return $this->apiGet($this->encode('/manage/organizations/%s/service-accounts', $organizationId));
+        $path = $this->encode('/manage/organizations/%s/service-accounts', $organizationId);
+
+        return $this->apiGet($params === [] ? $path : $path . '?' . http_build_query($params));
     }
 
     /**
