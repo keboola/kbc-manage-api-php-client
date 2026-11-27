@@ -1116,6 +1116,57 @@ class Client
     }
 
     /**
+     * @param array{serviceAccountId: int, componentId: string, configurationId: string, holderService: string} $params
+     * @return array<string, mixed>
+     */
+    public function createAuthorityRecord(int $projectId, array $params): array
+    {
+        return $this->apiPost($this->encode('/manage/projects/%s/authority-records', $projectId), $params);
+    }
+
+    /**
+     * One cursor-paginated page of the project's authority records, revoked ones included.
+     *
+     * - `$params['page']` is `['after' => string, 'limit' => int]`; `after` is the cursor from `links.next`;
+     *   omitted, the server defaults apply (first page, limit 20)
+     *
+     * @param array<string, mixed> $params
+     * @return array{
+     *     data: list<array<string, mixed>>,
+     *     meta: array{
+     *         total: int,
+     *         limit: int,
+     *         cursor: array{param: string, encoding: string, fields: list<array{name: string, type: string, nullable: bool}>, order: string},
+     *     },
+     *     links: array{self: string, first: string, next: string|null},
+     * }
+     */
+    public function listAuthorityRecords(int $projectId, array $params = []): array
+    {
+        $path = $this->encode('/manage/projects/%s/authority-records', $projectId);
+
+        return $this->apiGet($params === [] ? $path : $path . '?' . http_build_query($params));
+    }
+
+    /**
+     * The record with its live minted tokens (`mintedTokens`: id, created, expires; never a secret).
+     *
+     * @return array<string, mixed>
+     */
+    public function getAuthorityRecord(int $projectId, int $recordId): array
+    {
+        return $this->apiGet($this->encode('/manage/projects/%s/authority-records/%s', $projectId, $recordId));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function revokeAuthorityRecord(int $projectId, int $recordId): array
+    {
+        return $this->apiPost($this->encode('/manage/projects/%s/authority-records/%s/revoke', $projectId, $recordId));
+    }
+
+    /**
      * @param array{projectId?: int, limit?: int, offset?: int} $params
      * @return list<array<string, mixed>>
      */
