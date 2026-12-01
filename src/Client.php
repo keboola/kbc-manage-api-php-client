@@ -30,6 +30,10 @@ class Client
 
     private mixed $handler = null;
 
+    private int|float|null $timeout = null;
+
+    private int|float|null $connectTimeout = null;
+
     /** @var list<callable> */
     private array $middlewares = [];
 
@@ -48,6 +52,8 @@ class Client
      *  - kubernetesTokenPath - path to projected Kubernetes service account JWT token
      *  - authStrategy - custom authentication strategy
      *  - backoffMaxTries - backoff maximum retries count
+     *  - timeout - total request timeout in seconds (int|float); unset keeps Guzzle's default of no timeout
+     *  - connect_timeout - connection timeout in seconds (int|float); unset keeps Guzzle's default of no timeout
      *  - handler - custom Guzzle handler (callable); useful for testing with MockHandler
      *  - middlewares - list of additional Guzzle middlewares (list<callable>)
      *
@@ -68,6 +74,12 @@ class Client
 
         if (isset($config['backoffMaxTries'])) {
             $this->backoffMaxTries = (int) $config['backoffMaxTries'];
+        }
+        if (isset($config['timeout'])) {
+            $this->timeout = $this->validateTimeout($config['timeout'], 'timeout');
+        }
+        if (isset($config['connect_timeout'])) {
+            $this->connectTimeout = $this->validateTimeout($config['connect_timeout'], 'connect_timeout');
         }
         if (isset($config['handler'])) {
             if (!is_callable($config['handler'])) {
@@ -149,10 +161,27 @@ class Client
             $handlerStack->push($middleware);
         }
 
-        $this->client = new GuzzleClient([
+        $guzzleConfig = [
             'base_uri' => $this->apiUrl,
             'handler' => $handlerStack,
-        ]);
+        ];
+        if ($this->timeout !== null) {
+            $guzzleConfig['timeout'] = $this->timeout;
+        }
+        if ($this->connectTimeout !== null) {
+            $guzzleConfig['connect_timeout'] = $this->connectTimeout;
+        }
+
+        $this->client = new GuzzleClient($guzzleConfig);
+    }
+
+    private function validateTimeout(mixed $value, string $name): int|float
+    {
+        if ((!is_int($value) && !is_float($value)) || $value < 0) {
+            throw new InvalidArgumentException(sprintf('%s must be a non-negative number of seconds', $name));
+        }
+
+        return $value;
     }
 
     private function createDefaultDecider(int $maxRetries = 3): Closure
@@ -1019,6 +1048,125 @@ class Client
     }
 
     /**
+     * @param array{name: string, description?: string} $params
+     * @return array<string, mixed>
+     */
+    public function createServiceAccount(int $organizationId, array $params): array
+    {
+        return $this->apiPost($this->encode('/manage/organizations/%s/service-accounts', $organizationId), $params);
+    }
+
+    /**
+     * One cursor-paginated page of the organization's service accounts.
+     *
+     * - `$params['page']` is `['after' => string, 'limit' => int]`; `after` is the cursor from `links.next` or built
+     *   as `meta.cursor` describes; omitted, the server defaults apply (first page, limit 20)
+     *
+     * @param array<string, mixed> $params
+     * @return array{
+     *     data: list<array<string, mixed>>,
+     *     meta: array{
+     *         total: int,
+     *         limit: int,
+     *         cursor: array{param: string, encoding: string, fields: list<array{name: string, type: string, nullable: bool}>, order: string},
+     *     },
+     *     links: array{self: string, first: string, next: string|null},
+     * }
+     */
+    public function listServiceAccounts(int $organizationId, array $params = []): array
+    {
+        $path = $this->encode('/manage/organizations/%s/service-accounts', $organizationId);
+
+        return $this->apiGet($params === [] ? $path : $path . '?' . http_build_query($params));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getServiceAccount(int $organizationId, int $serviceAccountId): array
+    {
+        return $this->apiGet(
+            $this->encode('/manage/organizations/%s/service-accounts/%s', $organizationId, $serviceAccountId),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function disableServiceAccount(int $organizationId, int $serviceAccountId): array
+    {
+        return $this->apiPost(
+            $this->encode('/manage/organizations/%s/service-accounts/%s/disable', $organizationId, $serviceAccountId),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function addServiceAccountToProject(int $projectId, int $serviceAccountId): array
+    {
+        return $this->apiPost($this->encode('/manage/projects/%s/service-accounts', $projectId), [
+            'serviceAccountId' => $serviceAccountId,
+        ]);
+    }
+
+    public function removeServiceAccountFromProject(int $projectId, int $serviceAccountId): void
+    {
+        $this->apiDelete($this->encode('/manage/projects/%s/service-accounts/%s', $projectId, $serviceAccountId));
+    }
+
+    /**
+     * @param array{serviceAccountId: int, componentId: string, configurationId: string, holderService: string} $params
+     * @return array<string, mixed>
+     */
+    public function createAuthorityRecord(int $projectId, array $params): array
+    {
+        return $this->apiPost($this->encode('/manage/projects/%s/authority-records', $projectId), $params);
+    }
+
+    /**
+     * One cursor-paginated page of the project's authority records, revoked ones included.
+     *
+     * - `$params['page']` is `['after' => string, 'limit' => int]`; `after` is the cursor from `links.next`;
+     *   omitted, the server defaults apply (first page, limit 20)
+     *
+     * @param array<string, mixed> $params
+     * @return array{
+     *     data: list<array<string, mixed>>,
+     *     meta: array{
+     *         total: int,
+     *         limit: int,
+     *         cursor: array{param: string, encoding: string, fields: list<array{name: string, type: string, nullable: bool}>, order: string},
+     *     },
+     *     links: array{self: string, first: string, next: string|null},
+     * }
+     */
+    public function listAuthorityRecords(int $projectId, array $params = []): array
+    {
+        $path = $this->encode('/manage/projects/%s/authority-records', $projectId);
+
+        return $this->apiGet($params === [] ? $path : $path . '?' . http_build_query($params));
+    }
+
+    /**
+     * The record with its live minted tokens (`mintedTokens`: id, created, expires; never a secret).
+     *
+     * @return array<string, mixed>
+     */
+    public function getAuthorityRecord(int $projectId, int $recordId): array
+    {
+        return $this->apiGet($this->encode('/manage/projects/%s/authority-records/%s', $projectId, $recordId));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function revokeAuthorityRecord(int $projectId, int $recordId): array
+    {
+        return $this->apiPost($this->encode('/manage/projects/%s/authority-records/%s/revoke', $projectId, $recordId));
+    }
+
+    /**
      * @param array{projectId?: int, limit?: int, offset?: int} $params
      * @return list<array<string, mixed>>
      */
@@ -1418,6 +1566,26 @@ class Client
     public function getStorageBackendMaintainers(int $id): array
     {
         return $this->apiGet($this->encode('/manage/storage-backend/%s/maintainers', $id));
+    }
+
+    /**
+     * @return array{taxonomy: string, syncedAt: string|null, syncedByProject: array{id: int, name: string|null}|null, policyTags: list<array{name: string, displayName: string, description: string, parent: ?string}>}
+     */
+    public function getStorageBackendPolicyTagCatalog(int $id): array
+    {
+        return $this->apiGet($this->encode('/manage/storage-backend/%s/policy-tags/catalog', $id));
+    }
+
+    /**
+     * @param int|null $projectId read the taxonomy as this project only; null lets Keboola choose
+     * @return array{taxonomy: string, syncedAt: string|null, syncedByProject: array{id: int, name: string|null}|null, policyTags: list<array{name: string, displayName: string, description: string, parent: ?string}>}
+     */
+    public function refreshStorageBackendPolicyTagCatalog(int $id, ?int $projectId = null): array
+    {
+        return $this->apiPost(
+            $this->encode('/manage/storage-backend/%s/policy-tags/refresh-catalog', $id),
+            $projectId === null ? [] : ['projectId' => $projectId],
+        );
     }
 
     /**
