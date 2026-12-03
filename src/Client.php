@@ -1048,6 +1048,24 @@ class Client
     }
 
     /**
+     * @param array{email: string, roleIds: list<string>, expirationSeconds?: int, reason?: string} $params
+     * @return array<string, mixed>
+     */
+    public function addCustomOnlyMember(int $projectId, array $params): array
+    {
+        return $this->apiPost($this->encode('/manage/projects/%s/custom-only-members', $projectId), $params);
+    }
+
+    /**
+     * @param array{email: string, roleIds: list<string>, expirationSeconds?: int, reason?: string} $params
+     * @return array<string, mixed>
+     */
+    public function createCustomOnlyInvitation(int $projectId, array $params): array
+    {
+        return $this->apiPost($this->encode('/manage/projects/%s/custom-only-invitations', $projectId), $params);
+    }
+
+    /**
      * @param array{name: string, description?: string} $params
      * @return array<string, mixed>
      */
